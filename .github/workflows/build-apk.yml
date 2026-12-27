@@ -1,0 +1,51 @@
+name: Build MJ APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Unpack VpnApp.zip
+        run: |
+          unzip -o VpnApp.zip -d unpacked
+          if [ -d unpacked/VpnApp ]; then
+            cp -rn unpacked/VpnApp/* .
+          else
+            cp -rn unpacked/* .
+          fi
+
+      - name: Set app name to MJ
+        run: |
+          mkdir -p app/src/main/res/values
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">MJ</string>
+          </resources>
+          EOF
+
+      - name: Build Debug APK
+        run: |
+          chmod +x gradlew 2>/dev/null || true
+          if [ -f gradlew ]; then
+            ./gradlew assembleDebug --stacktrace --no-daemon
+          else
+            gradle assembleDebug --stacktrace --no-daemon
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MJ-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
